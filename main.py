@@ -115,6 +115,20 @@ def query_sandbox(payload: QueryRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+@app.get("/stats")
+def get_system_stats(db: Session = Depends(get_db)):
+    return {
+        "total_chunks": db.query(DocumentChunk).count(),
+        "by_clearance": {
+            "intern": db.query(DocumentChunk).filter(DocumentChunk.clearance_level == "intern").count(),
+            "manager": db.query(DocumentChunk).filter(DocumentChunk.clearance_level == "manager").count(),
+            "admin": db.query(DocumentChunk).filter(DocumentChunk.clearance_level == "admin").count(),
+        },
+        "blocked_events": db.query(AuditLog).filter(AuditLog.action == "GUARDRAIL_BLOCKED").count(),
+        "total_events": db.query(AuditLog).count(),
+    }
+
+
 @app.get("/logs")
 def get_audit_logs(db: Session = Depends(get_db)):
     logs = db.query(AuditLog).order_by(AuditLog.timestamp.desc()).limit(50).all()

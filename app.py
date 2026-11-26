@@ -1,92 +1,367 @@
+import html
+import re
 import streamlit as st
 import requests
 import pandas as pd
 
 API_BASE = "http://127.0.0.1:8000"
 
-st.set_page_config(page_title="Enterprise Context Sandbox", layout="wide")
-st.title("Privacy-First Enterprise Context Sandbox")
-st.caption("Zero-Egress Local PII Redaction + Role-Based Vector Retrieval + Compliance Audit Trail")
+st.set_page_config(
+    page_title="Context Sandbox",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 
-tab1, tab2, tab3 = st.tabs(["1. Secure Document Ingestion", "2. Role-Based AI Sandbox", "3. Compliance Audit Logs"])
+# --- REFINED CARBON & COBALT DESIGN SYSTEM ---
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 
-# --- TAB 1: INGESTION ---
-with tab1:
-    st.subheader("Upload & Redact Enterprise Documents")
-    uploaded_file = st.file_uploader("Upload a confidential .txt or .pdf file", type=["txt", "pdf"])
-    clearance = st.selectbox("Assign Document Security Clearance", ["intern", "manager", "admin"])
+    html, body, [class*="css"] {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        color: #F4F4F5;
+    }
 
-    if st.button("Scrub PII & Ingest into Vector DB", type="primary"):
-        if uploaded_file is None:
-            st.warning("Please upload a file first.")
-        else:
-            with st.spinner("Running local Microsoft Presidio PII scrubber & generating embeddings..."):
-                files = {"file": (uploaded_file.name, uploaded_file.getvalue(), uploaded_file.type)}
-                data = {"clearance_level": clearance}
-                res = requests.post(f"{API_BASE}/ingest", files=files, data=data)
+    #MainMenu, footer {visibility: hidden;}
+    header {background: transparent !important;}
 
-                if res.status_code == 200:
-                    result = res.json()
-                    st.success(f"Ingested '{result['filename']}' under [{result['clearance_level'].upper()}] clearance!")
-                    col1, col2 = st.columns(2)
-                    col1.metric("Chunks Stored in pgvector", result["chunks_stored"])
-                    col2.metric("PII Entities Redacted Locally", result["pii_redacted_count"])
+    .stApp {
+        background-color: #09090B;
+    }
 
-                    if result["entity_breakdown"]:
-                        st.write("**Redacted Entity Breakdown:**", result["entity_breakdown"])
+    section[data-testid="stSidebar"] {
+        background-color: #0C0C0F;
+        border-right: 1px solid #27272A;
+    }
 
-                    st.text_area("Sanitized Text Stored in Database (Zero Raw PII):", result["preview_redacted_text"], height=200)
-                else:
-                    st.error(res.json().get("detail", "Ingestion failed."))
+    /* Header Bar */
+    .top-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-bottom: 1.25rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 1px solid #27272A;
+    }
+    .app-title {
+        font-size: 1.25rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: #F4F4F5;
+    }
+    .app-sub {
+        font-size: 0.82rem;
+        color: #A1A1AA;
+        margin-top: 2px;
+    }
+    .conn-badge {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.75rem;
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid #27272A;
+        background-color: #121215;
+    }
 
-# --- TAB 2: ROLE-BASED QUERY ---
-with tab2:
-    st.subheader("Query Sandbox with Active Role Enforcement")
-    active_role = st.radio(
-        "Simulate Logged-In Employee Role:",
+    /* Flat Architectural Metric Cards */
+    .metric-box {
+        background-color: #121215;
+        border: 1px solid #27272A;
+        border-radius: 8px;
+        padding: 1rem 1.15rem;
+    }
+    .metric-label {
+        font-size: 0.75rem;
+        color: #A1A1AA;
+        font-weight: 500;
+        margin-bottom: 6px;
+    }
+    .metric-num {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #F4F4F5;
+    }
+
+    /* Sanitized Output Container */
+    .code-surface {
+        background-color: #121215;
+        border: 1px solid #27272A;
+        border-radius: 8px;
+        padding: 1rem 1.15rem;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.82rem;
+        line-height: 1.6;
+        color: #E4E4E7;
+        white-space: pre-wrap;
+        max-height: 320px;
+        overflow-y: auto;
+    }
+    .redacted-tag {
+        background-color: rgba(239, 68, 68, 0.14);
+        color: #FCA5A5;
+        border: 1px solid rgba(239, 68, 68, 0.35);
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 0.76rem;
+    }
+
+    /* Response & Alert Surfaces */
+    .response-surface {
+        background-color: #121215;
+        border: 1px solid #27272A;
+        border-left: 3px solid #3B82F6;
+        border-radius: 8px;
+        padding: 1.15rem 1.25rem;
+        margin-top: 0.75rem;
+        font-size: 0.92rem;
+        line-height: 1.65;
+        color: #F4F4F5;
+    }
+    .blocked-surface {
+        background-color: #121215;
+        border: 1px solid #27272A;
+        border-left: 3px solid #EF4444;
+        border-radius: 8px;
+        padding: 1.1rem 1.25rem;
+        margin-top: 0.75rem;
+        font-size: 0.9rem;
+        color: #FCA5A5;
+    }
+
+    /* Clean Tabs */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 24px;
+        border-bottom: 1px solid #27272A;
+        background-color: transparent;
+        padding: 0;
+    }
+    .stTabs [data-baseweb="tab"] {
+        background-color: transparent;
+        border: none;
+        padding: 10px 4px;
+        color: #A1A1AA;
+        font-size: 0.88rem;
+        font-weight: 500;
+    }
+    .stTabs [aria-selected="true"] {
+        color: #F4F4F5 !important;
+        border-bottom: 2px solid #3B82F6 !important;
+    }
+
+    /* Primary Button Override */
+    .stButton > button[kind="primary"] {
+        background-color: #3B82F6;
+        color: #FFFFFF;
+        border: none;
+        border-radius: 6px;
+        font-weight: 500;
+        padding: 0.45rem 1rem;
+    }
+    .stButton > button[kind="primary"]:hover {
+        background-color: #2563EB;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+def highlight_redactions(text: str) -> str:
+    safe = html.escape(text)
+    return re.sub(r"(\[REDACTED_[A-Z_]+\])", r'<span class="redacted-tag">\1</span>', safe)
+
+
+def get_live_stats():
+    try:
+        res = requests.get(f"{API_BASE}/stats", timeout=2)
+        if res.status_code == 200:
+            return True, res.json()
+    except Exception:
+        pass
+    return False, None
+
+
+online, stats = get_live_stats()
+
+# --- SIDEBAR: SESSION CONTEXT ---
+with st.sidebar:
+    st.markdown("#### Access Control")
+    active_role = st.selectbox(
+        "Active Role",
         ["intern", "manager", "admin"],
-        horizontal=True,
+        format_func=lambda r: r.capitalize(),
     )
-    question = st.text_input("Ask a question about company documents:", placeholder="e.g., Who approved the Q4 budget and what is their contact?")
 
-    if st.button("Ask Sandbox AI", type="primary"):
-        if not question.strip():
-            st.warning("Enter a question first.")
+    scope_map = {
+        "intern": ["intern"],
+        "manager": ["intern", "manager"],
+        "admin": ["intern", "manager", "admin"],
+    }
+    st.caption(f"Permitted scopes: {', '.join(scope_map[active_role])}")
+    st.divider()
+
+    st.markdown("#### System Configuration")
+    st.caption("PII Engine: Presidio (en_core_web_lg)")
+    st.caption("Embedding Model: BAAI/bge-small-en-v1.5")
+    st.caption("Vector Store: PostgreSQL 17 + pgvector")
+    st.caption("Inference: Groq (llama-3.3-70b-versatile)")
+
+# --- HEADER ---
+badge_color = "#10B981" if online else "#EF4444"
+badge_text = "API Connected" if online else "API Disconnected"
+
+st.markdown(
+    f"""
+    <div class="top-bar">
+        <div>
+            <div class="app-title">Context Sandbox</div>
+            <div class="app-sub">Zero-Egress PII Sanitization & Role-Based Retrieval</div>
+        </div>
+        <div class="conn-badge" style="color:{badge_color};">● {badge_text}</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+if not online:
+    st.error("FastAPI backend is unreachable at http://127.0.0.1:8000. Start it with: uvicorn main:app --reload")
+    st.stop()
+
+# --- LIVE DATABASE TELEMETRY (ZERO FAKE DATA) ---
+m1, m2, m3, m4 = st.columns(4)
+with m1:
+    st.markdown(
+        f'<div class="metric-box"><div class="metric-label">Indexed Chunks</div><div class="metric-num">{stats["total_chunks"]}</div></div>',
+        unsafe_allow_html=True,
+    )
+with m2:
+    st.markdown(
+        f'<div class="metric-box"><div class="metric-label">Intern / Manager / Admin</div><div class="metric-num">{stats["by_clearance"]["intern"]} / {stats["by_clearance"]["manager"]} / {stats["by_clearance"]["admin"]}</div></div>',
+        unsafe_allow_html=True,
+    )
+with m3:
+    st.markdown(
+        f'<div class="metric-box"><div class="metric-label">Blocked Injections</div><div class="metric-num">{stats["blocked_events"]}</div></div>',
+        unsafe_allow_html=True,
+    )
+with m4:
+    st.markdown(
+        f'<div class="metric-box"><div class="metric-label">Audit Records</div><div class="metric-num">{stats["total_events"]}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
+
+# --- WORKSPACE TABS ---
+tab_ingest, tab_query, tab_logs = st.tabs(["Document Ingestion", "Query Sandbox", "Audit Log"])
+
+# 1. INGESTION
+with tab_ingest:
+    col_form, col_out = st.columns([1, 1.4], gap="large")
+
+    with col_form:
+        uploaded_file = st.file_uploader("Upload Document (.pdf, .txt)", type=["pdf", "txt"])
+        clearance = st.selectbox(
+            "Classification Level",
+            ["intern", "manager", "admin"],
+            format_func=lambda r: r.capitalize(),
+        )
+        run_ingest = st.button("Sanitize & Index", type="primary")
+
+    with col_out:
+        if run_ingest:
+            if uploaded_file is None:
+                st.warning("Select a file before indexing.")
+            else:
+                with st.spinner("Redacting PII and generating embeddings..."):
+                    files = {"file": (uploaded_file.name, uploaded_file.getvalue(), uploaded_file.type)}
+                    res = requests.post(f"{API_BASE}/ingest", files=files, data={"clearance_level": clearance})
+
+                    if res.status_code == 200:
+                        st.session_state["last_ingest"] = res.json()
+                        st.rerun()
+                    else:
+                        st.error(res.json().get("detail", "Ingestion failed."))
+
+        if "last_ingest" in st.session_state:
+            data = st.session_state["last_ingest"]
+            st.caption(
+                f"Indexed {data['filename']} ({data['clearance_level']}) — "
+                f"{data['chunks_stored']} chunks, {data['pii_redacted_count']} PII entities redacted"
+            )
+            if data["entity_breakdown"]:
+                summary = " · ".join(f"{k}: {v}" for k, v in data["entity_breakdown"].items())
+                st.caption(f"Breakdown: {summary}")
+            st.markdown(
+                f'<div class="code-surface">{highlight_redactions(data["preview_redacted_text"])}</div>',
+                unsafe_allow_html=True,
+            )
         else:
-            with st.spinner(f"Enforcing {active_role.upper()} RBAC policies & querying..."):
+            st.caption("Sanitized output will appear here after indexing a document.")
+
+# 2. QUERY SANDBOX
+with tab_query:
+    st.caption(f"Querying as role: {active_role}")
+    question = st.text_input("Query", placeholder="Enter a question against authorized documents...", label_visibility="collapsed")
+    run_query = st.button("Run Query", type="primary")
+
+    if run_query:
+        if not question.strip():
+            st.warning("Enter a query.")
+        else:
+            with st.spinner("Evaluating policy and retrieving context..."):
                 res = requests.post(
                     f"{API_BASE}/query",
                     json={"question": question, "user_role": active_role},
                 )
                 if res.status_code == 200:
-                    data = res.json()
-                    if data["status"] == "blocked":
-                        st.error(data["answer"])
-                    elif data["status"] == "restricted":
-                        st.warning(data["answer"])
-                    else:
-                        st.info(data["answer"])
-
-                    st.caption(f"Allowed Clearances for {active_role.upper()}: {', '.join(data['allowed_clearances'])}")
-                    if data["sources"]:
-                        st.write("**Retrieved Sources:**", data["sources"])
+                    st.session_state["last_query"] = res.json()
+                    st.rerun()
                 else:
-                    st.error(res.json().get("detail", "Query failed."))
+                    try:
+                        err = res.json().get("detail", "Query failed.")
+                    except Exception:
+                        err = res.text or "Backend error."
+                    st.error(err)
 
-# --- TAB 3: AUDIT LOGS ---
-with tab3:
-    st.subheader("Immutable Security & Compliance Audit Trail")
-    if st.button("Refresh Logs"):
-        st.rerun()
+    if "last_query" in st.session_state:
+        q_data = st.session_state["last_query"]
+        if q_data["status"] == "blocked":
+            st.markdown(
+                f'<div class="blocked-surface">{html.escape(q_data["answer"])}</div>',
+                unsafe_allow_html=True,
+            )
+        elif q_data["status"] == "restricted":
+            st.warning(q_data["answer"])
+        else:
+            st.markdown(
+                f'<div class="response-surface">{highlight_redactions(q_data["answer"])}</div>',
+                unsafe_allow_html=True,
+            )
+            if q_data["sources"]:
+                src_list = ", ".join(f"{s['filename']} [{s['clearance']}]" for s in q_data["sources"])
+                st.caption(f"Sources: {src_list}")
 
-    try:
-        logs_res = requests.get(f"{API_BASE}/logs")
-        if logs_res.status_code == 200:
-            logs_data = logs_res.json()
-            if logs_data:
-                df = pd.DataFrame(logs_data)
-                st.dataframe(df, use_container_width=True)
-            else:
-                st.info("No audit logs recorded yet.")
-    except Exception:
-        st.error("Backend API is offline. Start FastAPI with 'uvicorn main:app --reload'.")
+# 3. AUDIT LOG
+with tab_logs:
+    logs_res = requests.get(f"{API_BASE}/logs", timeout=3)
+    if logs_res.status_code == 200:
+        logs = logs_res.json()
+        if logs:
+            df = pd.DataFrame(logs)
+            st.dataframe(
+                df,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "id": st.column_config.NumberColumn("ID", width="small"),
+                    "timestamp": st.column_config.TextColumn("Timestamp (UTC)", width="medium"),
+                    "action": st.column_config.TextColumn("Action", width="medium"),
+                    "user_role": st.column_config.TextColumn("Role", width="small"),
+                    "details": st.column_config.TextColumn("Details", width="large"),
+                },
+            )
+        else:
+            st.caption("No events recorded in the audit log yet.")
