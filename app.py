@@ -12,6 +12,9 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+if "active_role" not in st.session_state:
+    st.session_state["active_role"] = "admin"
+
 # --- REFINED CARBON & COBALT DESIGN SYSTEM ---
 st.markdown(
     """
@@ -185,21 +188,17 @@ def get_live_stats():
 
 online, stats = get_live_stats()
 
-# --- SIDEBAR: SESSION CONTEXT ---
-with st.sidebar:
-    st.markdown("#### Access Control")
-    active_role = st.selectbox(
-        "Active Role",
-        ["intern", "manager", "admin"],
-        format_func=lambda r: r.capitalize(),
-    )
+scope_map = {
+    "intern": ["intern"],
+    "manager": ["intern", "manager"],
+    "admin": ["intern", "manager", "admin"],
+}
 
-    scope_map = {
-        "intern": ["intern"],
-        "manager": ["intern", "manager"],
-        "admin": ["intern", "manager", "admin"],
-    }
-    st.caption(f"Permitted scopes: {', '.join(scope_map[active_role])}")
+# --- SIDEBAR: SYSTEM CONFIGURATION ---
+with st.sidebar:
+    st.markdown("#### Access Policy")
+    st.caption(f"Current Session: {st.session_state['active_role'].capitalize()}")
+    st.caption(f"Permitted Scopes: {', '.join(scope_map[st.session_state['active_role']])}")
     st.divider()
 
     st.markdown("#### System Configuration")
@@ -229,7 +228,7 @@ if not online:
     st.error("FastAPI backend is unreachable at http://127.0.0.1:8000. Start it with: uvicorn main:app --reload")
     st.stop()
 
-# --- LIVE DATABASE TELEMETRY (ZERO FAKE DATA) ---
+# --- LIVE DATABASE TELEMETRY ---
 m1, m2, m3, m4 = st.columns(4)
 with m1:
     st.markdown(
@@ -303,8 +302,21 @@ with tab_ingest:
 
 # 2. QUERY SANDBOX
 with tab_query:
-    st.caption(f"Querying as role: {active_role}")
-    question = st.text_input("Query", placeholder="Enter a question against authorized documents...", label_visibility="collapsed")
+    q_col1, q_col2 = st.columns([3, 1], gap="medium")
+    with q_col1:
+        question = st.text_input(
+            "Enterprise Query",
+            placeholder="Enter a question against authorized documents...",
+        )
+    with q_col2:
+        active_role = st.selectbox(
+            "Querying As Role",
+            ["intern", "manager", "admin"],
+            key="active_role",
+            format_func=lambda r: r.capitalize(),
+        )
+
+    st.caption(f"Permitted clearance scopes for {active_role.capitalize()}: {', '.join(scope_map[active_role])}")
     run_query = st.button("Run Query", type="primary")
 
     if run_query:
