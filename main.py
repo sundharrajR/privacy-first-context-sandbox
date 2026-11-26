@@ -10,7 +10,6 @@ from rag_engine import secure_rag_query
 
 app = FastAPI(title="Privacy-First Enterprise Context Sandbox")
 
-# Load local 384-dim embedding model
 embedder = SentenceTransformer("BAAI/bge-small-en-v1.5")
 
 VALID_ROLES = {"intern", "manager", "admin"}
@@ -68,6 +67,9 @@ async def ingest_document(
     if not raw_text.strip():
         raise HTTPException(status_code=400, detail="Uploaded file contains no readable text.")
 
+    # Replace existing chunks if the same filename is re-uploaded (prevents duplicate/mixed clearance leaks)
+    deleted_count = db.query(DocumentChunk).filter(DocumentChunk.filename == file.filename).delete()
+
     scrub_result = scrub_pii(raw_text)
     clean_text = scrub_result["redacted_text"]
 
@@ -84,8 +86,9 @@ async def ingest_document(
             )
         )
 
+    action_note = f"Replaced {deleted_count} old chunks | " if deleted_count else ""
     log_details = (
-        f"Ingested '{file.filename}' [Clearance: {role}] | "
+        f"Ingested '{file.filename}' [Clearance: {role}] | {action_note}"
         f"Chunks: {len(chunks)} | PII Redacted: {scrub_result['redacted_count']} ({scrub_result['entity_breakdown']})"
     )
     db.add(AuditLog(action="INGEST_DOCUMENT", user_role="admin", details=log_details))
@@ -98,7 +101,7 @@ async def ingest_document(
         "chunks_stored": len(chunks),
         "pii_redacted_count": scrub_result["redacted_count"],
         "entity_breakdown": scrub_result["entity_breakdown"],
-        "preview_redacted_text": clean_text[:500],
+        "preview_redacted_text": clean_text[:600],
     }
 
 
@@ -113,6 +116,20 @@ def query_sandbox(payload: QueryRequest, db: Session = Depends(get_db)):
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.delete("/vault")
+def reset_vault(db: Session = Depends(get_db)):
+    deleted_chunks = db.query(DocumentChunk).delete()
+    db.add(
+        AuditLog(
+            action="VAULT_PURGED",
+            user_role="admin",
+            details=f"Purged all {deleted_chunks} indexed chunks from vector store.",
+        )
+    )
+    db.commit()
+    return {"status": "purged", "deleted_chunks": deleted_chunks}
 
 
 @app.get("/stats")

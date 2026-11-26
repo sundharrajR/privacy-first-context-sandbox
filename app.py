@@ -108,20 +108,10 @@ st.markdown(
         padding: 1px 5px;
         border-radius: 4px;
         font-size: 0.76rem;
+        font-family: 'JetBrains Mono', monospace;
     }
 
-    /* Response & Alert Surfaces */
-    .response-surface {
-        background-color: #121215;
-        border: 1px solid #27272A;
-        border-left: 3px solid #3B82F6;
-        border-radius: 8px;
-        padding: 1.15rem 1.25rem;
-        margin-top: 0.75rem;
-        font-size: 0.92rem;
-        line-height: 1.65;
-        color: #F4F4F5;
-    }
+    /* Blocked Alert Surface */
     .blocked-surface {
         background-color: #121215;
         border: 1px solid #27272A;
@@ -171,9 +161,13 @@ st.markdown(
 )
 
 
-def highlight_redactions(text: str) -> str:
+def highlight_redactions_html(text: str) -> str:
     safe = html.escape(text)
     return re.sub(r"(\[REDACTED_[A-Z_]+\])", r'<span class="redacted-tag">\1</span>', safe)
+
+
+def style_markdown_redactions(text: str) -> str:
+    return re.sub(r"(\[REDACTED_[A-Z_]+\])", r"`\1`", text)
 
 
 def get_live_stats():
@@ -194,7 +188,7 @@ scope_map = {
     "admin": ["intern", "manager", "admin"],
 }
 
-# --- SIDEBAR: SYSTEM CONFIGURATION ---
+# --- SIDEBAR: SYSTEM CONFIGURATION & VAULT MAINTENANCE ---
 with st.sidebar:
     st.markdown("#### Access Policy")
     st.caption(f"Current Session: {st.session_state['active_role'].capitalize()}")
@@ -202,10 +196,19 @@ with st.sidebar:
     st.divider()
 
     st.markdown("#### System Configuration")
-    st.caption("PII Engine: Presidio (en_core_web_lg)")
+    st.caption("PII Engine: Presidio + Custom NER")
     st.caption("Embedding Model: BAAI/bge-small-en-v1.5")
     st.caption("Vector Store: PostgreSQL 17 + pgvector")
     st.caption("Inference: Groq (llama-3.3-70b-versatile)")
+    st.divider()
+
+    st.markdown("#### Vault Maintenance")
+    if st.button("Purge Vector Vault", use_container_width=True):
+        if online:
+            requests.delete(f"{API_BASE}/vault")
+            st.session_state.pop("last_ingest", None)
+            st.session_state.pop("last_query", None)
+            st.rerun()
 
 # --- HEADER ---
 badge_color = "#10B981" if online else "#EF4444"
@@ -294,7 +297,7 @@ with tab_ingest:
                 summary = " · ".join(f"{k}: {v}" for k, v in data["entity_breakdown"].items())
                 st.caption(f"Breakdown: {summary}")
             st.markdown(
-                f'<div class="code-surface">{highlight_redactions(data["preview_redacted_text"])}</div>',
+                f'<div class="code-surface">{highlight_redactions_html(data["preview_redacted_text"])}</div>',
                 unsafe_allow_html=True,
             )
         else:
@@ -348,13 +351,11 @@ with tab_query:
         elif q_data["status"] == "restricted":
             st.warning(q_data["answer"])
         else:
-            st.markdown(
-                f'<div class="response-surface">{highlight_redactions(q_data["answer"])}</div>',
-                unsafe_allow_html=True,
-            )
+            with st.container(border=True):
+                st.markdown(style_markdown_redactions(q_data["answer"]))
             if q_data["sources"]:
-                src_list = ", ".join(f"{s['filename']} [{s['clearance']}]" for s in q_data["sources"])
-                st.caption(f"Sources: {src_list}")
+                unique_sources = sorted(set(f"{s['filename']} [{s['clearance']}]" for s in q_data["sources"]))
+                st.caption(f"Sources: {', '.join(unique_sources)}")
 
 # 3. AUDIT LOG
 with tab_logs:
