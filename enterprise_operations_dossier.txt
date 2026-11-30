@@ -1,0 +1,75 @@
+ENTERPRISE GLOBAL OPERATIONS, SECURITY & FINANCIAL GOVERNANCE DOSSIER (FY 2026-27)
+
+Document ID: ENT-GOV-2026-Q4
+
+Classification: Unified Enterprise Knowledge Base
+
+Prepared by: Office of the Chief Information Security Officer (CISO) & Enterprise Architecture Board
+
+
+
+================================================================================
+
+SECTION 1: GENERAL IT ONBOARDING & WORKPLACE STANDARDS (L1 - INTERN)
+
+================================================================================
+
+1. IT Helpdesk & Support Directory:
+
+For laptop provisioning, VPN credentials, or badge activation, employees must contact IT Support Lead Karthik Subramanian (karthik.subramanian@enterprise-corp.in, +91-9840911223). Weekend backup support is managed by Priya Nair (priya.nair@enterprise-corp.in, +91-9840922334).
+
+
+
+2. Approved Engineering Tools & Working Hours:
+
+- All source code must be pushed to the internal Git repository using SSH keys.
+
+- Developers are strictly required to run local PII redaction pipelines before testing any external LLM APIs.
+
+- Standard working hours are 9:30 AM to 6:30 PM IST, with hybrid sprint reviews held every Friday.
+
+
+
+================================================================================
+
+SECTION 2: ENGINEERING INCIDENTS & CLIENT SLA ESCALATIONS (L2 - MANAGER)
+
+================================================================================
+
+1. Production Incident Post-Mortem (Ticket #INC-4092):
+
+On November 18, 2026, automated telemetry detected a critical latency spike on the staging inference gateway hosted at IP address 10.24.198.14. Site Reliability Lead Rohan Verma (rohan.verma@enterprise-corp.in, +91-9176543210) traced the bottleneck to synchronous embedding batch sizes and mitigated the issue by scaling the pgvector connection pool from 20 to 60 workers, restoring normal latency within 38 minutes.
+
+
+
+2. Client Account Escalation — Meridian Logistics:
+
+Key enterprise client Meridian Logistics reported delayed invoice webhook deliveries. Account Manager Meera Krishnan (meera.krishnan@meridian-client.com, +91-9845011223) coordinated with Meridian's VP of Engineering Siddharth Malhotra (s.malhotra@meridian-client.com) and confirmed that SLA service credits of INR 1.5 Lakhs have been approved for Q4.
+
+
+
+================================================================================
+
+SECTION 3: EXECUTIVE FINANCIALS & SECURITY COMPLIANCE AUDIT (L3 - ADMIN)
+
+================================================================================
+
+1. Annual AI Governance Budget Approval:
+
+Chief Technology Officer Vikramaditya Rao (vikram.rao@enterprise-corp.in, +91-9884077889) and Chief Financial Officer Ananya Deshmukh (ananya.deshmukh@enterprise-corp.in, +91-9840122334) authorized an annual AI governance budget of INR 2.4 Crore. Corporate procurement card 4532-0151-1283-0366 is restricted strictly to audited cloud and AI infrastructure vendors.
+
+
+
+2. Zero-Trust Vault & Q4 Penetration Testing Audit:
+
+External security auditor David Miller (david.miller@audit-firm.org, SSN: 123-45-6789) verified that all vector embeddings reside inside the isolated PostgreSQL 17 + pgvector cluster at IP address 172.16.40.9. Zero raw PII records were detected in outbound API telemetry logs during Q4 penetration testing.
+
+
+
+3. Human Resources & Access Control Governance:
+
+- VP of Human Resources: Nandini Raghavan (nandini.raghavan@enterprise-corp.in, +91-9840077112)
+
+- Finance Controller: Rajeshwar Iyer (rajeshwar.iyer@enterprise-corp.in, +91-9840088223)
+
+- Hierarchical RBAC Policy: Level 1 (Intern) accesses general onboarding guides; Level 2 (Manager) inherits Level 1 plus departmental incident and SLA reports; Level 3 (Admin) holds full access across executive budgets and compliance audits.

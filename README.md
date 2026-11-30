@@ -4,10 +4,10 @@ An enterprise-grade Retrieval-Augmented Generation (RAG) and compliance governan
 
 ## Architecture & Security Controls
 
-1. **Zero-Egress Local PII Scrubbing (`Microsoft Presidio` + `spaCy`):**
-   - Extracts text from `.pdf` and `.txt` documents locally via `PyMuPDF`.
+1. **Zero-Egress Local PII Scrubbing (`Microsoft Presidio`=(software development kit , detects, classifies, and redacts sensitive data and PII) + `spaCy`=(python lib for NLP)):**
+   - Extracts text from `.pdf` and `.txt` documents locally via `PyMuPDF`=(python lib for read,extract,edit,render pdf).
    - Detects and masks `PERSON`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `CREDIT_CARD`, `US_SSN`, and `IP_ADDRESS` on local CPU before chunking, vectorization, or external LLM exposure.
-2. **Pre-Filtered Role-Based Vector Retrieval (`PostgreSQL 17` + `pgvector`):**
+2. **Pre-Filtered Role-Based Vector Retrieval (`PostgreSQL 17` + `pgvector`= extension for postgreSQL):**
    - Generates 384-dimensional local embeddings via `BAAI/bge-small-en-v1.5`.
    - Enforces hierarchical Role-Based Access Control (`intern` -> `manager` -> `admin`) at the SQL query layer *prior* to cosine similarity search (`<=>`).
 3. **Input Guardrails & Audit Logging (`FastAPI` + `SQLAlchemy`):**
